@@ -16,6 +16,7 @@ import {
   Award,
   Rocket,
   CheckCircle,
+  Flame,
 } from "lucide-react";
 
 const CustomTooltip = ({ active, payload, label }) => {
@@ -113,7 +114,7 @@ const DashboardPage = () => {
         ) : (
           <>
             {/* Stat Cards */}
-            <div className="grid-4" style={{ marginBottom: "2rem" }}>
+            <div className="grid-5" style={{ marginBottom: "2rem" }}>
               <StatCard icon={BookOpen} label="Lessons Completed" value={stats?.completed_lessons ?? 0}
                 sub={`${stats?.completion_rate ?? 0}% completion`} color="var(--color-primary-light)" />
               <StatCard icon={Target} label="Avg Quiz Score" value={`${stats?.avg_quiz_score ?? 0}%`}
@@ -122,6 +123,8 @@ const DashboardPage = () => {
                 sub="Total time invested" color="var(--color-success)" />
               <StatCard icon={Trophy} label="Achievements" value={achievements.length}
                 sub="Badges earned" color="var(--color-warning)" />
+              <StatCard icon={Flame} label="Current Streak" value={`${stats?.current_streak ?? 0} days`}
+                sub={`Best: ${stats?.longest_streak ?? 0} days`} color="#f97316" />
             </div>
 
             {/* Performance Prediction */}

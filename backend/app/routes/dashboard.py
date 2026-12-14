@@ -1,4 +1,4 @@
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import func
@@ -6,6 +6,30 @@ from app import db
 from app.models import LessonProgress, QuizAttempt, Lesson, Subject
 
 dashboard_bp = Blueprint("dashboard", __name__)
+
+
+def _calculate_study_streaks(activity_dates, today):
+    """Return the active and longest consecutive-day study streaks."""
+    dates = sorted(set(activity_dates))
+    if not dates:
+        return 0, 0
+
+    longest_streak = current_run = 1
+    for previous_day, activity_day in zip(dates, dates[1:]):
+        if (activity_day - previous_day).days == 1:
+            current_run += 1
+            longest_streak = max(longest_streak, current_run)
+        else:
+            current_run = 1
+
+    active_dates = set(dates)
+    streak_day = today if today in active_dates else today - timedelta(days=1)
+    current_streak = 0
+    while streak_day in active_dates:
+        current_streak += 1
+        streak_day -= timedelta(days=1)
+
+    return current_streak, longest_streak
 
 
 @dashboard_bp.route("/stats", methods=["GET"])
@@ -29,6 +53,24 @@ def get_stats():
         .scalar() or 0
     )
 
+    activity_dates = [
+        date.fromisoformat(row[0])
+        for row in (
+            db.session.query(func.date(LessonProgress.completed_at))
+            .filter(
+                LessonProgress.user_id == user_id,
+                LessonProgress.status == "completed",
+                LessonProgress.completed_at.isnot(None),
+            )
+            .distinct()
+            .all()
+        )
+    ]
+    current_streak, longest_streak = _calculate_study_streaks(
+        activity_dates,
+        datetime.now(timezone.utc).date(),
+    )
+
     return jsonify({
         "completed_lessons": completed_lessons,
         "total_lessons": total_lessons,
@@ -36,6 +78,8 @@ def get_stats():
         "avg_quiz_score": avg_quiz_score,
         "total_quiz_attempts": len(quiz_attempts),
         "total_learning_hours": round(total_time_seconds / 3600, 1),
+        "current_streak": current_streak,
+        "longest_streak": longest_streak,
     }), 200
 
 
